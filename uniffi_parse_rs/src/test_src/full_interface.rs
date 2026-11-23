@@ -3,6 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use ::std::sync::Arc;
 
+uniffi::closure!(Fn() -> String);
+
 /// Record docstring
 #[derive(uniffi::Record)]
 #[uniffi(name="RecordRenamed")]
@@ -54,7 +56,13 @@ pub enum i8Enum {
 
 #[uniffi::export(default(a=0), name="func_renamed")]
 /// Function docstring
-pub fn func(a: u8, r: Record, e: &submod::Enum, s: &str) { }
+pub fn func(
+    a: u8,
+    r: Record,
+    e: &submod::Enum,
+    s: &str,
+    c: Arc<dyn Fn() -> String + Send + Sync>,
+) { }
 
 /// Object docstring
 #[derive(uniffi::Object)]

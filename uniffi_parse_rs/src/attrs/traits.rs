@@ -19,7 +19,7 @@ pub struct TraitAttributes {
     pub docstring: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TraitExportType {
     CallbackInterface,
     TraitInterface(TraitKind),

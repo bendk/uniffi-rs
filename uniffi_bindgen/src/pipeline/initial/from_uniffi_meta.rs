@@ -158,6 +158,9 @@ impl UniffiMetaConverter {
                     }
                 }
             }
+            uniffi_meta::Metadata::Closure(_closure) => {
+                todo!()
+            }
             uniffi_meta::Metadata::Constructor(cons) => {
                 self.constructors
                     .entry((

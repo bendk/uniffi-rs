@@ -64,6 +64,7 @@ impl<'a> MetadataReader<'a> {
             codes::UNIFFI_TRAIT => self.read_uniffi_trait()?.into(),
             codes::OBJECT_TRAIT_IMPL => self.read_object_trait_impl()?.into(),
             codes::CUSTOM_TYPE => self.read_custom_type()?.into(),
+            codes::CLOSURE => self.read_closure()?.into(),
             _ => bail!("Unexpected metadata code: {value:?}"),
         })
     }
@@ -110,7 +111,6 @@ impl<'a> MetadataReader<'a> {
         }
     }
 
-    #[allow(unused)]
     fn read_u64(&mut self) -> Result<u64> {
         match self.buf.get(..8) {
             Some(bytes) => {
@@ -222,6 +222,9 @@ impl<'a> MetadataReader<'a> {
             codes::TYPE_HASH_SET => Type::Set {
                 inner_type: Box::new(self.read_type()?),
             },
+            codes::TYPE_CLOSURE => Type::Closure {
+                hash: self.read_u64()?,
+            },
             codes::TYPE_UNIT => bail!("Unexpected TYPE_UNIT"),
             codes::TYPE_RESULT => bail!("Unexpected TYPE_RESULT"),
             _ => bail!("Unexpected metadata type code: {value:?}"),
@@ -236,6 +239,11 @@ impl<'a> MetadataReader<'a> {
             }
             _ => Some(self.read_type()?),
         })
+    }
+
+    fn read_type_list(&mut self) -> Result<Vec<Type>> {
+        let len = self.read_u32()?;
+        (0..len).map(|_| self.read_type()).collect()
     }
 
     fn read_return_type(&mut self) -> Result<(Option<Type>, Option<Type>)> {
@@ -402,6 +410,21 @@ impl<'a> MetadataReader<'a> {
             orig_name: None,
             builtin: self.read_type()?,
             docstring: self.read_optional_long_string()?,
+        })
+    }
+
+    fn read_closure(&mut self) -> Result<ClosureMetadata> {
+        let module_path = self.read_string()?;
+        let hash = self.read_u64()?;
+        let argument_types = self.read_type_list()?;
+        let (return_type, throws_type) = self.read_return_type()?;
+
+        Ok(ClosureMetadata {
+            module_path,
+            hash,
+            argument_types,
+            return_type,
+            throws_type,
         })
     }
 

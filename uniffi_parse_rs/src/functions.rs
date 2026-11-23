@@ -27,7 +27,7 @@ pub struct Argument {
     pub ty: syn::Type,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReturnType {
     pub return_ty: syn::ReturnType,
 }
@@ -180,5 +180,9 @@ impl ReturnType {
                 (rt.is_async, rt.ok, rt.err)
             }
         })
+    }
+
+    pub fn span(&self) -> proc_macro2::Span {
+        self.return_ty.span()
     }
 }

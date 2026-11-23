@@ -55,6 +55,10 @@ pub enum ErrorKind {
     InvalidBridgeType,
     #[error("Invalid dyn trait")]
     InvalidDynTrait,
+    #[error("Invalid closure definition")]
+    InvalidClosureDef,
+    #[error("Async closures are not supported")]
+    AsyncClosureInvalid,
     #[error("Invalid generic argument")]
     InvalidGenericArg,
     #[error("Too many generic arguments")]

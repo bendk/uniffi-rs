@@ -143,7 +143,8 @@ fn normalize_type_module_path(ty: &Type) -> Type {
         | Type::String
         | Type::Bytes
         | Type::Timestamp
-        | Type::Duration => ty.clone(),
+        | Type::Duration
+        | Type::Closure { .. } => ty.clone(),
         Type::Object {
             name,
             imp,

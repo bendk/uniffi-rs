@@ -87,6 +87,33 @@ mod error {
     }
 }
 
+pub mod closures {
+    use super::error::ComplexError;
+    use std::sync::Arc;
+
+    uniffi::closure!(Fn(u32) -> String);
+
+    // We normally write out the metadata buffer static variable name.
+    // However, this doesn't work well for closures since the symbol includes it's hash.
+    // The `closure_meta_symbol_name!` macro generates the static var name, so we can reference it
+    // with a non-dynamic name.
+    pub static CLOSURE_METADATA_BUFFER: &[u8] =
+        &uniffi::closure_meta_symbol_name!(Fn(u32) -> String);
+
+    pub type IntToString = Arc<dyn Fn(u32) -> String + Send + Sync>;
+
+    #[uniffi::export]
+    pub fn closure_func(_c: IntToString) {}
+
+    uniffi::closure!(Fn(u32) -> Result<String, ComplexError>);
+    pub static FALLIBLE_CLOSURE_METADATA_BUFFER: &[u8] =
+        &uniffi::closure_meta_symbol_name!(Fn(u32) -> Result<String, ComplexError>);
+    pub type IntToStringFallible = Arc<dyn Fn(u32) -> Result<String, ComplexError> + Send + Sync>;
+
+    #[uniffi::export]
+    pub fn closure_func_fallible(_c: IntToStringFallible) {}
+}
+
 mod many_items {
     macro_rules! many_items {
         ($($name:ident),* $(,)?) => {
@@ -776,6 +803,72 @@ mod test_metadata {
                 if cmp.module_path == "uniffi_fixture_metadata::tests::uniffi_traits" &&
                    cmp.self_name == "SpecialRecord"
         ));
+    }
+
+    #[test]
+    fn test_closure() {
+        let closure_meta = uniffi_meta::read_metadata(&closures::CLOSURE_METADATA_BUFFER).unwrap();
+        let hash;
+        match closure_meta {
+            Metadata::Closure(closure_meta) => {
+                hash = closure_meta.hash;
+                assert_eq!(
+                    closure_meta,
+                    ClosureMetadata {
+                        module_path: "uniffi_fixture_metadata::tests::closures".into(),
+                        argument_types: vec![Type::UInt32],
+                        return_type: Some(Type::String),
+                        throws_type: None,
+                        hash,
+                    }
+                );
+            }
+            _ => panic!("Unexpected closure metadata variant: {closure_meta:?}"),
+        };
+
+        let fn_meta = uniffi_meta::read_metadata(
+            &closures::UNIFFI_META_UNIFFI_FIXTURE_METADATA_FUNC_CLOSURE_FUNC,
+        )
+        .unwrap();
+        let Metadata::Func(f) = fn_meta else {
+            panic!("Unexpected metadata for `closure_func`: {fn_meta:?}")
+        };
+        assert_eq!(f.inputs[0].ty, Type::Closure { hash },);
+    }
+
+    #[test]
+    fn test_fallible_closure() {
+        let closure_meta =
+            uniffi_meta::read_metadata(&closures::FALLIBLE_CLOSURE_METADATA_BUFFER).unwrap();
+        let hash;
+        match closure_meta {
+            Metadata::Closure(closure_meta) => {
+                hash = closure_meta.hash;
+                assert_eq!(
+                    closure_meta,
+                    ClosureMetadata {
+                        module_path: "uniffi_fixture_metadata::tests::closures".into(),
+                        argument_types: vec![Type::UInt32],
+                        return_type: Some(Type::String),
+                        throws_type: Some(Type::Enum {
+                            module_path: "uniffi_fixture_metadata::tests::error".into(),
+                            name: "ComplexError".into(),
+                        }),
+                        hash,
+                    }
+                );
+            }
+            _ => panic!("Unexpected closure metadata variant: {closure_meta:?}"),
+        };
+
+        let fn_meta = uniffi_meta::read_metadata(
+            &closures::UNIFFI_META_UNIFFI_FIXTURE_METADATA_FUNC_CLOSURE_FUNC_FALLIBLE,
+        )
+        .unwrap();
+        let Metadata::Func(f) = fn_meta else {
+            panic!("Unexpected metadata for `closure_func`: {fn_meta:?}")
+        };
+        assert_eq!(f.inputs[0].ty, Type::Closure { hash },);
     }
 }
 

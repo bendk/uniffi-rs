@@ -104,13 +104,7 @@ pub fn create_metadata_items(
     metadata_expr: TokenStream,
     checksum_fn_name: Option<String>,
 ) -> TokenStream {
-    let crate_name = crate_name();
-    let crate_name_upper = crate_name.to_uppercase();
-    let kind_upper = kind.to_uppercase();
-    let name_upper = name.to_uppercase();
-    let const_ident =
-        format_ident!("UNIFFI_META_CONST_{crate_name_upper}_{kind_upper}_{name_upper}");
-    let static_ident = format_ident!("UNIFFI_META_{crate_name_upper}_{kind_upper}_{name_upper}");
+    let (const_ident, static_ident) = symbol_idents(kind, name);
     let checksum_fn = checksum_fn_name.map(|name| {
         let ident = Ident::new(&name, Span::call_site());
         quote! {
@@ -135,6 +129,20 @@ pub fn create_metadata_items(
 
         #checksum_fn
     }
+}
+
+/// Get the symbol idents used metadata expressions
+///
+/// Returns the pair (const_ident, static_var_ident).
+pub fn symbol_idents(kind: &str, name: &str) -> (Ident, Ident) {
+    let crate_name = crate_name();
+    let crate_name_upper = crate_name.to_uppercase();
+    let kind_upper = kind.to_uppercase();
+    let name_upper = name.to_uppercase();
+    (
+        format_ident!("UNIFFI_META_CONST_{crate_name_upper}_{kind_upper}_{name_upper}"),
+        format_ident!("UNIFFI_META_{crate_name_upper}_{kind_upper}_{name_upper}"),
+    )
 }
 
 pub fn orig_name_metadata(name_from_attrs: bool, ident: &Ident) -> TokenStream {

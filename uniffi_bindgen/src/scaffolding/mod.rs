@@ -6,7 +6,7 @@ use anyhow::Result;
 use askama::Template;
 use std::borrow::Borrow;
 
-use crate::interface::*;
+use crate::{interface::*, to_askama_error};
 use heck::ToShoutySnakeCase;
 
 #[derive(Template)]
@@ -102,6 +102,37 @@ mod filters {
                 )
             }
             Type::Custom { name, .. } => format!("r#{name}"),
+            Type::Closure { hash } => {
+                let closure = ci
+                    .get_closure_definition(*hash)
+                    .ok_or_else(|| to_askama_error(&format!(
+                        "Closure definition not found (namespace: {}, hash: {hash})",
+                        ci.namespace(),
+                    )))?;
+                let mut arguments = String::new();
+                for (i, a) in closure.argument_types.iter().enumerate() {
+                    if i > 0 {
+                        arguments.push_str(", ");
+                    }
+                    arguments.push_str(&type_rs_inner(a, ci)?);
+                }
+                let return_type = match (&closure.return_type, &closure.throws_type) {
+                    (Some(r), Some(e)) => format!(
+                        "::std::result::Result<{}, {}>",
+                        type_rs_inner(r, ci)?,
+                        type_rs_inner(e, ci)?,
+                    ),
+                    (Some(r), None) => type_rs_inner(r, ci)?,
+                    (None, Some(r)) => {
+                        format!("::std::result::Result<(), {}>", type_rs_inner(r, ci)?,)
+                    }
+                    (None, None) => "()".to_string(),
+                };
+                format!(
+                    "::std::sync::Arc<dyn ::std::ops::Fn({}) -> {} + ::std::marker::Send + ::std::marker::Sync>",
+                    arguments, return_type
+                )
+            }
         })
     }
 }

@@ -144,6 +144,9 @@ pub enum Type {
         name: String,
         builtin: Box<Type>,
     },
+    Closure {
+        hash: u64,
+    },
 }
 
 impl Type {

@@ -12,8 +12,8 @@ use crate::{
         TraitAttributes,
     },
     paths::LookupCache,
-    CompileEnv, CustomType, Enum, Error, Function, Impl, Ir, IrChanges, Module, Object, RPath,
-    Record, Result, Trait, UseGlob, UseItem, Visibility, VisitUnresolvedItem,
+    Closure, CompileEnv, CustomType, Enum, Error, Function, Impl, Ir, IrChanges, Module, Object,
+    RPath, Record, Result, Trait, UseGlob, UseItem, Visibility, VisitUnresolvedItem,
 };
 
 /// Item enum
@@ -29,6 +29,7 @@ pub enum Item {
     Impl(Impl),
     Trait(Trait),
     Type(ItemType),
+    Closure(Closure),
     UseItem(UseItem),
     UseGlob(UseGlob),
     UseRemoteType(Path),
@@ -48,7 +49,7 @@ pub enum Item {
 ///
 /// We normally identify these by seeing a `use` statement that imports them from a crate that
 /// we're not parsing the source of.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuiltinItem {
     UnitType,
     Boolean,
@@ -78,6 +79,9 @@ pub enum BuiltinItem {
     /// `std::future::Future`, e.g. `dyn Future<Output = T>`
     Future,
     From,
+    Send,
+    Sync,
+    Fn,
     UnexpectedUniFFICallbackError,
     UniffiMacro(&'static str),
     UniffiDerive(&'static str),
@@ -153,6 +157,7 @@ impl Item {
             Self::NonUniffi(vis, _) => *vis,
             Self::Type(t) => (&t.vis).into(),
             Self::Builtin(_)
+            | Self::Closure(_)
             | Self::UseRemoteType(_)
             | Self::CustomType(_)
             | Self::FromUnexpectedUniffiCallbackError(_)
@@ -218,6 +223,11 @@ impl fmt::Debug for Item {
                     "<{} items>",
                     imp.constructors.len() + imp.methods.len()
                 ))
+                .finish(),
+            Self::Closure(c) => f
+                .debug_struct("Closure")
+                .field("argument_types", &c.argument_types)
+                .field("return_type", &c.return_type)
                 .finish(),
             Self::Type(ty) => f.debug_tuple("Type").field(&ty.ident.to_string()).finish(),
             Self::UseItem(use_item) => f

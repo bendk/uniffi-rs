@@ -6,12 +6,13 @@ use syn::{
     braced,
     parse::{Parse, ParseStream},
     token::Brace,
-    Attribute, ExprClosure, Ident, LitStr, Macro, Token,
+    Attribute, ExprClosure, Ident, LitStr, Macro, Token, TypeTraitObject,
 };
 
 use crate::{
     attrs::extract_docstring, custom_types::resolve_custom_type_macro, kw, paths::LookupCache,
-    BuiltinItem, Error, Ir, IrChanges, Item, Namespace, Result, VisitUnresolvedItem,
+    resolve_closure_macro, BuiltinItem, Error, Ir, IrChanges, Item, Namespace, Result,
+    VisitUnresolvedItem,
 };
 
 /// Parsed custom_type! macro call
@@ -132,6 +133,15 @@ pub fn resolve_uniffi_macros(ir: &mut Ir) -> Result<()> {
                     .parse_body()
                     .map_err(|e| Error::new_syn(module.source, e))?;
                 changes.add(module.id, Item::UseRemoteType(path));
+                Ok(VisitUnresolvedItem::Remove)
+            }
+            BuiltinItem::UniffiMacro("closure") => {
+                let trait_obj: TypeTraitObject = mac
+                    .mac
+                    .parse_body()
+                    .map_err(|e| Error::new_syn(module.source, e))?;
+                let closure = resolve_closure_macro(path, ir, &mut cache, &trait_obj)?;
+                changes.add(module.id, Item::Closure(closure));
                 Ok(VisitUnresolvedItem::Remove)
             }
             _ => Ok(VisitUnresolvedItem::Keep),

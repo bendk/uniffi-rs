@@ -91,6 +91,15 @@
                     optional: false,
                     default: None,
                 },
+                FnParamMetadata {
+                    name: "c",
+                    ty: Closure {
+                        hash: 11991267688305229512,
+                    },
+                    pass_by: Value,
+                    optional: false,
+                    default: None,
+                },
             ],
             return_type: None,
             throws: None,
@@ -749,6 +758,17 @@
             docstring: Some(
                 "Custom type docstring",
             ),
+        },
+    ),
+    Closure(
+        ClosureMetadata {
+            module_path: "full_interface",
+            hash: 11991267688305229512,
+            argument_types: [],
+            return_type: Some(
+                String,
+            ),
+            throws_type: None,
         },
     ),
     UniffiTrait(

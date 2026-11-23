@@ -340,6 +340,13 @@ impl Module {
                             .into(),
                     );
                 }
+                Item::Closure(closure) => {
+                    metadata.items.insert(
+                        closure
+                            .closure_metadata(ir, cache, &module_path.append_child(item))?
+                            .into(),
+                    );
+                }
                 Item::Module(submod) => {
                     module_path.push(item);
                     submod.create_metadata(ir, cache, module_path, metadata)?;

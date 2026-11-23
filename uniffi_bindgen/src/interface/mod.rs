@@ -54,7 +54,7 @@ use anyhow::{anyhow, bail, ensure, Context, Result};
 use indexmap::{IndexMap, IndexSet};
 
 pub mod universe;
-pub use uniffi_meta::{AsType, EnumShape, ObjectImpl, TraitKind, Type};
+pub use uniffi_meta::{AsType, ClosureMetadata, EnumShape, ObjectImpl, TraitKind, Type};
 use universe::{TypeIterator, TypeUniverse};
 
 mod callbacks;
@@ -103,6 +103,7 @@ pub struct ComponentInterface {
     functions: Vec<Function>,
     objects: Vec<Object>,
     custom_types: Vec<CustomType>,
+    closures: Vec<ClosureMetadata>,
     pub(crate) callback_interfaces: Vec<CallbackInterface>,
     // Type names which were seen used as an error.
     errors: HashSet<String>,
@@ -231,6 +232,11 @@ impl ComponentInterface {
     /// Get a CustomType definition by name, or None if no such custom type is defined.
     pub fn get_custom_type_definition(&self, name: &str) -> Option<&CustomType> {
         self.custom_types.iter().find(|c| c.name == name)
+    }
+
+    /// Get a Closure definition by hash, or None if not defined.
+    pub fn get_closure_definition(&self, hash: u64) -> Option<&ClosureMetadata> {
+        self.closures.iter().find(|c| c.hash == hash)
     }
 
     /// Get the definitions for every Function in the interface.
@@ -973,6 +979,14 @@ impl ComponentInterface {
             return Ok(());
         }
         self.custom_types.push(defn);
+        Ok(())
+    }
+
+    pub(super) fn add_closure_definition(&mut self, defn: ClosureMetadata) -> Result<()> {
+        if self.closures.iter().any(|c| c.hash == defn.hash) {
+            bail!("duplicate closure definition: {defn:?}");
+        }
+        self.closures.push(defn);
         Ok(())
     }
 

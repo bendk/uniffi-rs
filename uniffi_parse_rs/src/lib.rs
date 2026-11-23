@@ -14,6 +14,7 @@ pub use uniffi_meta::MetadataGroup;
 
 mod attrs;
 mod cfg_select;
+mod closures;
 mod compile_env;
 mod custom_types;
 mod enums;
@@ -37,6 +38,7 @@ mod traits;
 mod types;
 mod use_;
 
+pub use closures::{maybe_resolve_closure_type, resolve_closure_macro, Closure};
 pub use compile_env::{CfgPredicate, CompileEnv};
 pub use custom_types::CustomType;
 pub use enums::{Enum, Variant};

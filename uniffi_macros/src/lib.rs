@@ -9,12 +9,15 @@
 
 //! Macros for `uniffi`.
 
+use std::hash::{DefaultHasher, Hasher};
+
 #[cfg(feature = "trybuild")]
 use camino::Utf8Path;
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, LitStr};
 
+mod closures;
 mod custom;
 mod default;
 mod derive;
@@ -209,6 +212,30 @@ pub fn custom_newtype(tokens: TokenStream) -> TokenStream {
     custom::expand_custom_newtype(parse_macro_input!(tokens))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+#[cfg(feature = "scaffolding")]
+#[proc_macro]
+pub fn closure(tokens: TokenStream) -> TokenStream {
+    let hash = hash_tokens(&tokens);
+    closures::expand_closure(parse_macro_input!(tokens), hash)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+#[cfg(not(feature = "scaffolding"))]
+#[proc_macro]
+pub fn closure(_input: TokenStream) -> TokenStream {
+    TokenStream::default()
+}
+
+/// Generates the name of the closure metadata symbol
+///
+/// For testing-only
+#[proc_macro]
+pub fn closure_meta_symbol_name(tokens: TokenStream) -> TokenStream {
+    let (_, static_ident) = util::symbol_idents("closure", &hash_tokens(&tokens).to_string());
+    quote!(#static_ident).into()
 }
 
 /// `#[remote(<kind>)]` attribute
@@ -410,4 +437,10 @@ pub fn method(_attrs: TokenStream, input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn trait_interface(_attr_args: TokenStream, input: TokenStream) -> TokenStream {
     export::alter_trait(&parse_macro_input!(input)).into()
+}
+
+fn hash_tokens(tokens: &TokenStream) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    hasher.write(tokens.to_string().as_bytes());
+    hasher.finish()
 }

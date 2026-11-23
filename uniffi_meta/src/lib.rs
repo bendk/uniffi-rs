@@ -566,6 +566,16 @@ pub struct CustomTypeMetadata {
     pub docstring: Option<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ClosureMetadata {
+    pub module_path: String,
+    /// Hash of the closure token stream.  Used to generate FFI function names.
+    pub hash: u64,
+    pub argument_types: Vec<Type>,
+    pub return_type: Option<Type>,
+    pub throws_type: Option<Type>,
+}
+
 /// Returns the last 16 bits of the value's hash as computed with [`SipHasher13`].
 ///
 /// This is used as a safeguard against different UniFFI versions being used for scaffolding and
@@ -591,6 +601,7 @@ pub enum Metadata {
     Method(MethodMetadata),
     TraitMethod(TraitMethodMetadata),
     CustomType(CustomTypeMetadata),
+    Closure(ClosureMetadata),
     UniffiTrait(UniffiTraitMetadata),
     ObjectTraitImpl(ObjectTraitImplMetadata),
     FromUnexpectedCallbackErrorImpl(FromUnexpectedCallbackErrorImplMetadata),
@@ -614,6 +625,7 @@ impl Metadata {
             Metadata::CallbackInterface(meta) => &meta.module_path,
             Metadata::TraitMethod(meta) => &meta.module_path,
             Metadata::CustomType(meta) => &meta.module_path,
+            Metadata::Closure(meta) => &meta.module_path,
             Metadata::UniffiTrait(meta) => meta.module_path(),
             Metadata::ObjectTraitImpl(t) => t.ty.crate_name().expect("type has no crate name"),
             Metadata::FromUnexpectedCallbackErrorImpl(t) => {
@@ -686,6 +698,12 @@ impl From<TraitMethodMetadata> for Metadata {
 impl From<CustomTypeMetadata> for Metadata {
     fn from(v: CustomTypeMetadata) -> Self {
         Self::CustomType(v)
+    }
+}
+
+impl From<ClosureMetadata> for Metadata {
+    fn from(v: ClosureMetadata) -> Self {
+        Self::Closure(v)
     }
 }
 
