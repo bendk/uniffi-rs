@@ -80,7 +80,7 @@ impl TraitKind {
 /// Represents all the different high-level types that can be used in a component interface.
 /// At this level we identify user-defined types by name, without knowing any details
 /// of their internal structure apart from what type of thing they are (record, enum, etc).
-#[derive(Debug, Clone, Eq, PartialEq, Checksum, Ord, PartialOrd)]
+#[derive(Debug, Clone, Eq, PartialEq, Checksum, Hash, Ord, PartialOrd)]
 pub enum Type {
     // Primitive types.
     UInt8,

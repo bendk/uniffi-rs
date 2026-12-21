@@ -99,24 +99,27 @@ pub mod codes {
 // I guess we keep doubling this until morale improves :)
 const BUF_SIZE: usize = 32768;
 
-// This struct is a kludge around the fact that Rust const generic support doesn't quite handle our
-// needs.
-//
-// We'd like to have code like this in `FfiConverter`:
-//
-// ```
-//   const TYPE_ID_META_SIZE: usize;
-//   const TYPE_ID_META: [u8, Self::TYPE_ID_META_SIZE];
-// ```
-//
-// This would define a metadata buffer, correctly size for the data needed. However, associated
-// consts as generic params aren't supported yet.
-//
-// To work around this, we use `const MetadataBuffer` values, which contain fixed-sized buffers
-// with enough capacity to store our largest metadata arrays.  Since the `MetadataBuffer` values
-// are const, they're only stored at compile time and the extra bytes don't end up contributing to
-// the final binary size.  This was tested on Rust `1.66.0` with `--release` by increasing
-// `BUF_SIZE` and checking the compiled library sizes.
+/// This struct is a kludge around the fact that Rust const generic support doesn't quite handle our
+/// needs.
+///
+/// We'd like to have code like this in `FfiConverter`:
+///
+/// ```ignore
+///   const TYPE_ID_META_SIZE: usize;
+///   const TYPE_ID_META: [u8, Self::TYPE_ID_META_SIZE];
+/// ```
+///
+/// This would define a metadata buffer, correctly size for the data needed. However, associated
+/// consts as generic params aren't supported yet.
+///
+/// To work around this, we use `const MetadataBuffer` values, which contain fixed-sized buffers
+/// with enough capacity to store our largest metadata arrays.  Since the `MetadataBuffer` values
+/// are const, they're only stored at compile time and the extra bytes don't end up contributing to
+/// the final binary size.  This was tested on Rust `1.66.0` with `--release` by increasing
+/// `BUF_SIZE` and checking the compiled library sizes.
+///
+/// Most methods consume self and return a new MetadataBuffer, which is convenient for the
+/// proc-macro code.
 #[derive(Debug)]
 pub struct MetadataBuffer {
     pub bytes: [u8; BUF_SIZE],
@@ -136,13 +139,10 @@ impl MetadataBuffer {
     }
 
     // Concatenate another buffer to this one.
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
     pub const fn concat(mut self, other: MetadataBuffer) -> MetadataBuffer {
         assert!(self.size + other.size <= BUF_SIZE);
-        // It would be nice to use `copy_from_slice()`, but that's not allowed in const functions
-        // as of Rust 1.66.
+        // It would be nice to use `copy_from_slice()`, but there's no good way to get the
+        // destination slice as of Rust 1.99.0 since since `IndexMut` is not const.
         let mut i = 0;
         while i < other.size {
             self.bytes[self.size] = other.bytes[i];
@@ -153,9 +153,6 @@ impl MetadataBuffer {
     }
 
     // Concatenate a `u8` value to this buffer
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
     pub const fn concat_value(mut self, value: u8) -> Self {
         assert!(self.size < BUF_SIZE);
         self.bytes[self.size] = value;
@@ -163,25 +160,33 @@ impl MetadataBuffer {
         self
     }
 
+    // Concatenate a `u16` value to this buffer
+    pub const fn concat_u16(self, value: u16) -> Self {
+        self.concat_bytes(value.to_le_bytes())
+    }
+
     // Concatenate a `u32` value to this buffer
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
-    pub const fn concat_u32(mut self, value: u32) -> Self {
-        assert!(self.size + 4 <= BUF_SIZE);
-        // store the value as little-endian
-        self.bytes[self.size] = value as u8;
-        self.bytes[self.size + 1] = (value >> 8) as u8;
-        self.bytes[self.size + 2] = (value >> 16) as u8;
-        self.bytes[self.size + 3] = (value >> 24) as u8;
-        self.size += 4;
+    pub const fn concat_u32(self, value: u32) -> Self {
+        self.concat_bytes(value.to_le_bytes())
+    }
+
+    // Concatenate a `u64` value to this buffer
+    pub const fn concat_u64(self, value: u64) -> Self {
+        self.concat_bytes(value.to_le_bytes())
+    }
+
+    const fn concat_bytes<const N: usize>(mut self, bytes: [u8; N]) -> Self {
+        assert!(self.size + N <= BUF_SIZE);
+        let mut i = 0;
+        while i < N {
+            self.bytes[self.size + i] = bytes[i];
+            i += 1;
+        }
+        self.size += N;
         self
     }
 
     // Concatenate a `bool` value to this buffer
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
     pub const fn concat_bool(self, value: bool) -> Self {
         self.concat_value(value as u8)
     }
@@ -190,9 +195,6 @@ impl MetadataBuffer {
     // use `concat_long_str()`.
     //
     // Strings are encoded as a `u8` length, followed by the utf8 data.
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
     pub const fn concat_str(mut self, string: &str) -> Self {
         assert!(string.len() < 256);
         assert!(self.size + string.len() < BUF_SIZE);
@@ -211,9 +213,6 @@ impl MetadataBuffer {
     // Concatenate a longer string to this buffer.
     //
     // Strings are encoded as a `u16` length, followed by the utf8 data.
-    //
-    // This consumes self, which is convenient for the proc-macro code and also allows us to avoid
-    // allocated an extra buffer.
     pub const fn concat_long_str(mut self, string: &str) -> Self {
         assert!(self.size + string.len() + 1 < BUF_SIZE);
         let [lo, hi] = (string.len() as u16).to_le_bytes();

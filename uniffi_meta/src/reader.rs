@@ -87,27 +87,39 @@ impl<'a> MetadataReader<'a> {
     }
 
     fn read_u16(&mut self) -> Result<u16> {
-        if self.buf.len() >= 2 {
-            // read the value as little-endian
-            let value = u16::from_le_bytes([self.buf[0], self.buf[1]]);
-            self.buf = &self.buf[2..];
-            Ok(value)
-        } else {
-            bail!("Not enough data left in buffer to read a u16 value");
+        match self.buf.get(..2) {
+            Some(bytes) => {
+                // Note try_into can't fail since we know the length is 2
+                let v = u16::from_le_bytes(bytes.try_into().unwrap());
+                self.buf = &self.buf[2..];
+                Ok(v)
+            }
+            None => bail!("Not enough data left in buffer to read a u16 value"),
         }
     }
 
     fn read_u32(&mut self) -> Result<u32> {
-        if self.buf.len() >= 4 {
-            // read the value as little-endian
-            let value = self.buf[0] as u32
-                + ((self.buf[1] as u32) << 8)
-                + ((self.buf[2] as u32) << 16)
-                + ((self.buf[3] as u32) << 24);
-            self.buf = &self.buf[4..];
-            Ok(value)
-        } else {
-            bail!("Not enough data left in buffer to read a u32 value");
+        match self.buf.get(..4) {
+            Some(bytes) => {
+                // Note try_into can't fail since we know the length is 4
+                let v = u32::from_le_bytes(bytes.try_into().unwrap());
+                self.buf = &self.buf[4..];
+                Ok(v)
+            }
+            None => bail!("Not enough data left in buffer to read a u32 value"),
+        }
+    }
+
+    #[allow(unused)]
+    fn read_u64(&mut self) -> Result<u64> {
+        match self.buf.get(..8) {
+            Some(bytes) => {
+                // Note try_into can't fail since we know the length is 8
+                let v = u64::from_le_bytes(bytes.try_into().unwrap());
+                self.buf = &self.buf[8..];
+                Ok(v)
+            }
+            None => bail!("Not enough data left in buffer to read a u64 value"),
         }
     }
 
