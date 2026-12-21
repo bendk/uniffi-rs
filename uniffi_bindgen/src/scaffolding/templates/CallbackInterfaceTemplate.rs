@@ -4,13 +4,13 @@ pub trait r#{{ cbi.name() }} {
     fn r#{{ meth.name() }}(
         {% if meth.takes_self_by_arc()%}self: Arc<Self>{% else %}&self{% endif %},
         {%- for arg in meth.arguments() %}
-        r#{{ arg.name() }}: {% if arg.is_borrowed() %}&{% endif %}{{ arg.as_type().borrow()|type_rs }},
+        r#{{ arg.name() }}: {% if arg.is_borrowed() %}&{% endif %}{{ arg.as_type().borrow()|type_rs(ci) }},
         {%- endfor %}
     )
     {%- match (meth.return_type(), meth.throws_type()) %}
-    {%- when (Some(return_type), None) %} -> {{ return_type|type_rs }};
-    {%- when (Some(return_type), Some(error_type)) %} -> ::std::result::Result::<{{ return_type|type_rs }}, {{ error_type|type_rs }}>;
-    {%- when (None, Some(error_type)) %} -> ::std::result::Result::<(), {{ error_type|type_rs }}>;
+    {%- when (Some(return_type), None) %} -> {{ return_type|type_rs(ci) }};
+    {%- when (Some(return_type), Some(error_type)) %} -> ::std::result::Result::<{{ return_type|type_rs(ci) }}, {{ error_type|type_rs(ci) }}>;
+    {%- when (None, Some(error_type)) %} -> ::std::result::Result::<(), {{ error_type|type_rs(ci) }}>;
     {%- when (None, None) %};
     {%- endmatch %}
     {% endfor %}

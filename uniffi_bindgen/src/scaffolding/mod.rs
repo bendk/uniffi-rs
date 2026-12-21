@@ -6,7 +6,7 @@ use anyhow::Result;
 use askama::Template;
 use std::borrow::Borrow;
 
-use super::interface::*;
+use crate::interface::*;
 use heck::ToShoutySnakeCase;
 
 #[derive(Template)]
@@ -24,8 +24,12 @@ mod filters {
     use super::*;
 
     #[askama::filter_fn]
-    pub fn type_rs(type_: &Type, _values: &dyn askama::Values) -> Result<String, askama::Error> {
-        type_rs_inner(type_)
+    pub fn type_rs(
+        type_: &Type,
+        _values: &dyn askama::Values,
+        ci: &ComponentInterface,
+    ) -> Result<String, askama::Error> {
+        type_rs_inner(type_, ci)
     }
 
     /// Render the Rust type of a function/method/constructor argument.
@@ -33,14 +37,18 @@ mod filters {
     /// `[ByRef] bytes` to `&[u8]`, so scaffolding matches the zero-copy FFI
     /// path; other by-ref args get a plain `&` prefix.
     #[askama::filter_fn]
-    pub fn arg_rs(arg: &Argument, _values: &dyn askama::Values) -> Result<String, askama::Error> {
+    pub fn arg_rs(
+        arg: &Argument,
+        _values: &dyn askama::Values,
+        ci: &ComponentInterface,
+    ) -> Result<String, askama::Error> {
         if arg.is_borrowed_bytes_mut() {
             return Ok("&mut [u8]".to_string());
         }
         if arg.is_borrowed_bytes() {
             return Ok("&[u8]".to_string());
         }
-        let rendered = type_rs_inner(&arg.as_type())?;
+        let rendered = type_rs_inner(&arg.as_type(), ci)?;
         Ok(if arg.is_borrowed() {
             format!("&{rendered}")
         } else {
@@ -48,7 +56,7 @@ mod filters {
         })
     }
 
-    fn type_rs_inner(type_: &Type) -> Result<String, askama::Error> {
+    fn type_rs_inner(type_: &Type, ci: &ComponentInterface) -> Result<String, askama::Error> {
         Ok(match type_ {
             Type::Int8 => "i8".into(),
             Type::UInt8 => "u8".into(),
@@ -71,26 +79,26 @@ mod filters {
             }
             Type::CallbackInterface { name, .. } => format!("Box<dyn r#{name}>"),
             Type::Box { inner_type } => {
-                format!("::std::boxed::Box<{}>", type_rs_inner(inner_type)?,)
+                format!("::std::boxed::Box<{}>", type_rs_inner(inner_type, ci)?)
             }
             Type::Optional { inner_type } => {
-                format!("::std::option::Option<{}>", type_rs_inner(inner_type)?)
+                format!("::std::option::Option<{}>", type_rs_inner(inner_type, ci)?)
             }
             Type::Sequence { inner_type } => {
-                format!("std::vec::Vec<{}>", type_rs_inner(inner_type)?)
+                format!("std::vec::Vec<{}>", type_rs_inner(inner_type, ci)?)
             }
             Type::Map {
                 key_type,
                 value_type,
             } => format!(
                 "::std::collections::HashMap<{}, {}>",
-                type_rs_inner(key_type)?,
-                type_rs_inner(value_type)?
+                type_rs_inner(key_type, ci)?,
+                type_rs_inner(value_type, ci)?
             ),
             Type::Set { inner_type } => {
                 format!(
                     "::std::collections::HashSet<{}>",
-                    type_rs_inner(inner_type)?
+                    type_rs_inner(inner_type, ci)?
                 )
             }
             Type::Custom { name, .. } => format!("r#{name}"),

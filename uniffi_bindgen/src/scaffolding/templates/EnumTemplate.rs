@@ -30,7 +30,7 @@ enum r#{{ e.name() }} {
     {%- for variant in e.variants() %}
     r#{{ variant.name() }} {
         {%- for field in variant.fields() %}
-        r#{{ field.name() }}: {{ field.as_type().borrow()|type_rs }},
+        r#{{ field.name() }}: {{ field.as_type().borrow()|type_rs(ci) }},
         {%- endfor %}
     },
     {%- endfor %}

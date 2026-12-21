@@ -25,6 +25,6 @@
 {%- endif %}
 struct r#{{ rec.name() }} {
     {%- for field in rec.fields() %}
-    r#{{ field.name() }}: {{ field.as_type().borrow()|type_rs }},
+    r#{{ field.name() }}: {{ field.as_type().borrow()|type_rs(ci) }},
     {%- endfor %}
 }

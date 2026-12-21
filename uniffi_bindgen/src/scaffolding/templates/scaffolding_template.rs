@@ -10,7 +10,7 @@
 {%- match ty %}
 {%- when Type::Map { key_type: k, value_type: v } -%}
 {# Next comment MUST be after the line to be in the compiler output #}
-uniffi::deps::static_assertions::assert_impl_all!({{ k|type_rs }}: ::std::cmp::Eq, ::std::hash::Hash); // record<{{ k|type_rs }}, {{ v|type_rs }}>
+uniffi::deps::static_assertions::assert_impl_all!({{ k|type_rs(ci) }}: ::std::cmp::Eq, ::std::hash::Hash); // record<{{ k|type_rs(ci) }}, {{ v|type_rs(ci) }}>
 {%- else %}
 {%- endmatch %}
 {% endfor %}
