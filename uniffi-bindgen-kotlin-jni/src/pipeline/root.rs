@@ -42,23 +42,51 @@ pub fn map_root(mut input: general::Root, context: &Context) -> Result<Root> {
 fn dedupe_type_definitions(root: &mut Root, context: &Context) -> Result<()> {
     // Maps type ID to type definitions to add to `shared_ffi_package_type_definitions`
     let mut shared_type_definitions_to_add = IndexMap::new();
+    // Maps crate name / type ID to type definitions to add package's type definitions
+    let mut package_type_definitions_to_add: IndexMap<String, IndexMap<u64, TypeDefinition>> =
+        IndexMap::new();
 
     for package in root.packages.iter_mut() {
         let mut package_type_ids = HashSet::new();
         for type_def in package.type_definitions.iter_mut() {
+            if type_def.is_external() {
+                continue;
+            }
             let type_node = type_def.type_node();
             let type_id = type_node.id;
 
             package_type_ids.insert(type_id);
-            if !type_node.ty.has_user_type() {
-                let orig_type_def = mem::replace(
-                    type_def,
-                    TypeDefinition::External(ExternalType {
-                        package_name: "uniffi".to_string(),
-                        self_type: type_def.type_node().clone(),
-                    }),
-                );
-                shared_type_definitions_to_add.insert(type_id, orig_type_def);
+            match dedupe_logic(&type_node.ty) {
+                DedupeLogic::MoveToShared => {
+                    let orig_type_def = mem::replace(
+                        type_def,
+                        TypeDefinition::External(ExternalType {
+                            package_name: "uniffi".to_string(),
+                            self_type: type_def.type_node().clone(),
+                        }),
+                    );
+                    shared_type_definitions_to_add.insert(type_id, orig_type_def);
+                }
+                DedupeLogic::MoveToPackage { namespace } => {
+                    if namespace == package.crate_name {
+                        continue;
+                    }
+                    let orig_type_def = mem::replace(
+                        type_def,
+                        TypeDefinition::External(ExternalType {
+                            package_name: format!(
+                                "{}.uniffi",
+                                context.package_name_for_namespace(&namespace)?
+                            ),
+                            self_type: type_def.type_node().clone(),
+                        }),
+                    );
+                    package_type_definitions_to_add
+                        .entry(namespace)
+                        .or_default()
+                        .insert(type_id, orig_type_def);
+                }
+                DedupeLogic::Ignore => (),
             }
         }
 
@@ -82,8 +110,66 @@ fn dedupe_type_definitions(root: &mut Root, context: &Context) -> Result<()> {
     // Add de-duped type definitions
     root.shared_ffi_package_type_definitions
         .extend(shared_type_definitions_to_add.into_values());
+    for package in root.packages.iter_mut() {
+        if let Some(to_add) = package_type_definitions_to_add.swap_remove(&package.crate_name) {
+            package.type_definitions.extend(to_add.into_values());
+        }
+    }
+    if !package_type_definitions_to_add.is_empty() {
+        bail!("UniFFI internal error: package_type_definitions_to_add not empty after dedupe_type_definitions\n{package_type_definitions_to_add:?}");
+    }
 
     Ok(())
+}
+
+/// De-duplication logic for a type
+///
+/// See `DESIGN.md` for details
+enum DedupeLogic {
+    /// Move FFI functions to the shared `uniffi` package
+    MoveToShared,
+    /// Move FFI functions to the `uniffi` package for a Rust crate
+    MoveToPackage { namespace: String },
+    /// Keep FFI functions Duplicated
+    Ignore,
+}
+
+fn dedupe_logic(ty: &Type) -> DedupeLogic {
+    match ty {
+        Type::UInt8
+        | Type::Int8
+        | Type::UInt16
+        | Type::Int16
+        | Type::UInt32
+        | Type::Int32
+        | Type::UInt64
+        | Type::Int64
+        | Type::Float32
+        | Type::Float64
+        | Type::Boolean
+        | Type::String
+        | Type::Bytes
+        | Type::Timestamp
+        | Type::Duration => DedupeLogic::MoveToShared,
+        Type::Interface { namespace, .. }
+        | Type::Record { namespace, .. }
+        | Type::Enum { namespace, .. }
+        | Type::CallbackInterface { namespace, .. }
+        | Type::Custom { namespace, .. } => DedupeLogic::MoveToPackage {
+            namespace: namespace.to_string(),
+        },
+        Type::Box { inner_type }
+        | Type::Optional { inner_type }
+        | Type::Sequence { inner_type }
+        | Type::Set { inner_type } => dedupe_logic(inner_type),
+        Type::Map {
+            key_type,
+            value_type,
+        } => match (dedupe_logic(key_type), dedupe_logic(value_type)) {
+            (DedupeLogic::MoveToShared, other) | (other, DedupeLogic::MoveToShared) => other,
+            _ => DedupeLogic::Ignore,
+        },
+    }
 }
 
 impl Root {
